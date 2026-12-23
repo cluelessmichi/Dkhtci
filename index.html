@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Boulderbro</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -72,6 +72,9 @@ svg{width:100%;height:auto;display:block}svg text{fill:var(--mut);font-size:11px
 .kgrow{display:flex;align-items:center;gap:8px}.kgrow span{width:64px;text-align:left;font-weight:700}
 .kgrow input{flex:1;text-align:center;font-size:28px;font-weight:800;padding:4px}.kgrow button{width:60px;height:50px;padding:0;font-size:28px}
 #run.kg #clock{font-size:min(52vw,22vh)}#run.kg #clock.long{font-size:min(38vw,20vh)}
+*{touch-action:pan-x pan-y}
+input,select,textarea{font-size:max(16px,1em)}
+button{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 </style>
 </head>
 <body>
@@ -392,6 +395,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!$("run")
 render();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
 navigator.storage?.persist?.();
+for(const t of["gesturestart","gesturechange","dblclick"])document.addEventListener(t,e=>e.preventDefault(),{passive:false});
 </script>
 </body>
 </html>
