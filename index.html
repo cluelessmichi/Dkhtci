@@ -48,6 +48,30 @@ nav button.on{color:var(--acc);font-weight:700}
 #ov{position:fixed;inset:0;background:#000b;display:flex;align-items:flex-end;justify-content:center;z-index:5}
 #ov form{background:var(--card);width:100%;max-width:560px;max-height:88vh;overflow:auto;border-radius:24px 24px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
 svg{width:100%;height:auto;display:block}svg text{fill:var(--mut);font-size:11px}
+#run{position:fixed;inset:0;z-index:4;margin:0;border-radius:0;display:flex;flex-direction:column;justify-content:space-between;align-items:center;gap:6px;overflow:auto;padding:calc(10px + env(safe-area-inset-top)) 12px calc(14px + env(safe-area-inset-bottom))}
+#run.prep{background:var(--bg)}
+#phase{font-size:min(15vw,8vh);font-weight:900;text-transform:uppercase;line-height:1.1}
+#clock{font-size:min(56vw,30vh);line-height:1;color:#fff}#clock.long{font-size:min(40vw,28vh)}
+#counts{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;max-width:560px}
+#counts div{background:#0007;border-radius:18px;padding:6px 0;color:#fff}
+#counts span{display:block;font-size:20px;font-weight:700;text-transform:uppercase;opacity:.75}
+#counts b{display:block;font-size:min(19vw,11vh);line-height:1.05;font-variant-numeric:tabular-nums}
+#info{font-size:22px;font-weight:700;color:#fff;min-height:1.4em}
+#ctrl{justify-content:center;width:100%}#ctrl button{flex:1;max-width:180px;padding:15px 0;color:#fff;font-weight:700}
+@media(orientation:landscape){#clock{font-size:42vh}#clock.long{font-size:38vh}#phase{font-size:11vh}#counts b{font-size:12vh}#counts span{font-size:14px}#info{display:none}#ctrl button{padding:8px 0}}
+#run.work,#run.rest,#run.prep{border:0;background:var(--bg);padding-top:0}
+#hero{flex:1;align-self:stretch;margin:0 -12px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2vh;padding:calc(10px + env(safe-area-inset-top)) 0 12px;border-radius:0 0 36px 36px;background:#1d242c}
+#run.work #hero{background:#14823b}#run.rest #hero{background:#b3262b}#run.work #phase,#run.rest #phase{color:#fff}
+#counts div{background:var(--card)}
+@media(orientation:landscape){#hero{gap:0;padding-bottom:4px}}
+#hero{margin:0;border:3px solid var(--line);border-radius:28px;background:var(--card);padding:12px 0;margin-top:calc(10px + env(safe-area-inset-top))}
+#run.work #hero{background:#0f2a18;border-color:#3ddc6a}#run.rest #hero{background:#2e1214;border-color:#ff4d4d}
+#run.work #phase,#run.work #clock{color:#3ddc6a}#run.rest #phase,#run.rest #clock{color:#ff4d4d}
+@media(orientation:landscape){#hero{padding:2px 0}}
+#kg{width:100%;max-width:560px;display:flex;flex-direction:column;gap:6px;color:#fff}
+.kgrow{display:flex;align-items:center;gap:8px}.kgrow span{width:64px;text-align:left;font-weight:700}
+.kgrow input{flex:1;text-align:center;font-size:28px;font-weight:800;padding:4px}.kgrow button{width:60px;height:50px;padding:0;font-size:28px}
+#run.kg #clock{font-size:min(52vw,22vh)}#run.kg #clock.long{font-size:min(38vw,20vh)}
 </style>
 </head>
 <body>
@@ -84,8 +108,11 @@ svg{width:100%;height:auto;display:block}svg text{fill:var(--mut);font-size:11px
     <button class="pri" id="start" style="width:100%">Start</button>
   </div>
   <div id="run" class="card" hidden>
-    <b id="phase"></b><div id="clock"></div><div class="mut" id="info"></div>
-    <div class="row" style="justify-content:center;margin-top:14px"><button id="pause">Pause</button><button id="skip">Weiter ›</button><button id="stop">Beenden</button></div>
+    <div id="hero"><div id="phase"></div><div id="clock"></div></div>
+    <div id="counts"><div><span>Satz</span><b id="cset"></b></div><div><span>Wdh.</span><b id="crep"></b></div></div>
+    <div id="info"></div>
+    <div id="kg" hidden></div>
+    <div class="row" id="ctrl"><button id="pause" aria-label="Pause"><svg viewBox="0 0 24 24" style="width:34px;height:34px;margin:auto" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button><button id="skip" aria-label="Phase überspringen"><svg viewBox="0 0 24 24" style="width:34px;height:34px;margin:auto" fill="currentColor" aria-hidden="true"><path d="M5 5l10 7-10 7zM16 5h3v14h-3z"/></svg></button><button id="stop" aria-label="Timer beenden"><svg viewBox="0 0 24 24" style="width:34px;height:34px;margin:auto" fill="currentColor" aria-hidden="true"><path d="M6 6h12v12H6z"/></svg></button></div>
   </div>
   <p class="mut">Vor Hangboard-Training gründlich aufwärmen. Bei Schmerzen in Fingern, Ellbogen oder Schulter abbrechen. Lass den Bildschirm an, sonst bleiben die Signaltöne aus.</p>
 </section>
@@ -113,9 +140,10 @@ svg{width:100%;height:auto;display:block}svg text{fill:var(--mut);font-size:11px
 <div id="ov" hidden><form id="form"></form></div>
 <script>
 const $=id=>document.getElementById(id);
-const COL={"Hangboard":"#c6f432","Open Climbing":"#3db8ff","Krafttraining":"#ff6b6b","Board Climbing":"#b58cff","Ausdauer":"#ffb03a","Beweglichkeit":"#2ee6c5","Ruhetag":"#6b7480","Sonstiges":"#d7dde3"};
+const COL={"Hangboard":"#c6f432","Open Climbing":"#3db8ff","Krafttraining":"#ff6b6b","Kilterboard":"#b58cff","Moonboard":"#ffd93d","Spraywall":"#ff6fb5","Ausdauer":"#ffb03a","Beweglichkeit":"#2ee6c5","Laufen":"#ff8a3d","Rolle":"#4de1ff","Ruhetag":"#6b7480","Sonstiges":"#d7dde3"};
 const TYPES=Object.keys(COL);
-const QUICK=[["Hangboard",30],["Open Climbing",120],["Krafttraining",60],["Board Climbing",90],["Beweglichkeit",20],["Ruhetag",""]];
+COL["Board Climbing"]="#8a7bb5"; // alte Einträge
+const QUICK=[["Hangboard",30],["Open Climbing",120],["Krafttraining",60],["Kilterboard",90],["Moonboard",90],["Spraywall",90],["Beweglichkeit",20],["Laufen",45],["Rolle",45],["Ruhetag",""]];
 const TESTS={blockL:["Block Lift links","kg"],blockR:["Block Lift rechts","kg"],hang:["Max Hang 20 mm, 7 s (Gesamtgewicht in % Körpergewicht)","%"],pull:["Max. Klimmzüge","Wdh."],wpull:["Klimmzug 1RM (Zusatzgewicht)","kg"],rep:["Repeaters 7/3 bis Versagen","s"],bw:["Körpergewicht","kg"]};
 const data={s:[],t:[]},cols={};
 const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
@@ -156,14 +184,20 @@ function session(s,preset={}){
   const x=s||{id:uid(),date:iso(new Date()),type:"Open Climbing",done:true,...preset};
   dialog(s?"Einheit bearbeiten":"Neue Einheit",[
     ["date","Datum","date",x.date],
-    ["type","Art","select",x.type,TYPES.map(t=>[t,t])],
+    ["type","Art","select",x.type,(TYPES.includes(x.type)?TYPES:[x.type,...TYPES]).map(t=>[t,t])],
     ["done","Status","select",x.done?"1":"",[["1","Erledigt"],["","Geplant"]]],
     ["title","Titel (optional)","text",x.title],
     ["min","Dauer (Minuten)","number",x.min],
     ["rpe","Anstrengung RPE (1–10)","number",x.rpe],
     ["grade","Schwerster Grad (optional)","text",x.grade],
     ["note","Notizen","area",x.note]
-  ],v=>save("s",{...x,...v,done:v.done==="1"}),s&&(()=>remove("s",s.id)));
+  ],v=>{
+    const{best,...item}={...x,...v,done:v.done==="1"};save("s",item);
+    if(best)for(const[k,kind]of[["L","blockL"],["R","blockR"]]){
+      const old=Math.max(...data.t.filter(t=>t.kind===kind).map(t=>+t.value),-Infinity);
+      if(best[k]>old)save("t",{id:uid(),date:item.date,kind,value:String(best[k])});
+    }
+  },s&&(()=>remove("s",s.id)));
 }
 
 /* Ansichten */
@@ -220,7 +254,7 @@ function render(){
   const weeks=[...Array(8)].map((_,i)=>{const a=addDays(now,(i-7)*7),from=iso(a),to=iso(addDays(a,6));return[short(from),data.s.filter(s=>s.done&&s.date>=from&&s.date<=to).reduce((n,s)=>n+(+s.min||0)*(+s.rpe||0),0)]});
   chart($("load"),weeks,"Punkten",true);
   const since=iso(addDays(new Date(),-27)),recent=hist.filter(s=>s.date>=since);
-  $("sum").textContent="Letzte 4 Wochen: "+recent.length+(recent.length===1?" Einheit":" Einheiten")+TYPES.map(t=>[t,recent.filter(s=>s.type===t).length]).filter(a=>a[1]).map(a=>" · "+a[1]+"× "+a[0]).join("");
+  $("sum").textContent="Letzte 4 Wochen: "+recent.length+(recent.length===1?" Einheit":" Einheiten")+Object.keys(COL).map(t=>[t,recent.filter(s=>s.type===t).length]).filter(a=>a[1]).map(a=>" · "+a[1]+"× "+a[0]).join("");
   $("best").replaceChildren(...Object.entries(TESTS).filter(([k])=>k!=="bw").map(([k,v])=>{
     const l=data.t.filter(t=>t.kind===k),b=l.reduce((a,t)=>!a||+t.value>+a.value?t:a,null);
     return el("div",{className:"card",style:"margin:0;cursor:pointer",onclick:()=>{$("kind").value=k;render();test()}},
@@ -270,20 +304,20 @@ document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
 });
 
 /* Timer */
-const PRE={"Max Hangs":[10,0,1,5,180],"Repeaters 7/3":[7,3,6,4,150],"Dichte-Hangs":[30,0,1,6,120],"4×4 Bouldern":[240,0,1,4,240],"EMOM":[30,30,10,1,0],"Block Lifts (L/R)":[7,20,5,3,150,10,10,true]};
+const PRE={"Max Hangs":[10,0,1,5,180],"Repeaters 7/3":[7,3,6,4,150],"Density Hangs":[30,0,1,6,120],"4×4 Bouldern":[240,0,1,4,240],"EMOM":[30,30,10,1,0],"Block Lifts (L/R)":[7,20,5,3,150,10,10,true]};
 const F=["work","rest","reps","sets","srest","prep","hsw"];
 Object.keys(PRE).forEach(n=>$("preset").append(el("option",{textContent:n})));
 function fill(a){F.forEach((f,i)=>$(f).value=a[i]??10);$("alt").checked=!!a[7];$("hswbox").hidden=!a[7];total()}
 function keep(){try{localStorage.setItem("griffbuch-timer",JSON.stringify([...F.map(f=>$(f).value),$("alt").checked,$("preset").value]))}catch(e){}}
 function cfg(){const c={};F.forEach(f=>c[f]=Math.max(["work","reps","sets"].includes(f)?1:0,Math.floor(+$(f).value||0)));c.alt=$("alt").checked;return c}
 function phases(c){
-  const p=[];if(c.prep)p.push(["Bereit machen","prep",c.prep,c.alt?"Start: linke Hand":""]);
+  const p=[];if(c.prep)p.push(["Bereit","prep",c.prep,c.alt?"Start: linke Hand":"",1,1]);
   for(let s=1;s<=c.sets;s++){for(let r=1;r<=c.reps;r++){
-    const i=`Satz ${s}/${c.sets} · Wdh. ${r}/${c.reps}`;
-    if(c.alt){p.push(["Links","work",c.work,i]);if(c.hsw)p.push(["Wechsel","rest",c.hsw,"Gleich: rechte Hand"]);p.push(["Rechts","work",c.work,i])}
-    else p.push(["Los!","work",c.work,i]);
-    if(r<c.reps&&c.rest)p.push(["Pause","rest",c.rest,c.alt?"Gleich: linke Hand":i])}
-    if(s<c.sets&&c.srest)p.push(["Satzpause","rest",c.srest,`Satz ${s}/${c.sets} geschafft`])}
+    const add=(n,k,sec,info="")=>p.push([n,k,sec,info,s,r]);
+    if(c.alt){add("Links","work",c.work);if(c.hsw)add("Wechsel","rest",c.hsw,"Gleich: rechte Hand");add("Rechts","work",c.work)}
+    else add("Los!","work",c.work);
+    if(r<c.reps&&c.rest)add("Pause","rest",c.rest,c.alt?"Gleich: linke Hand":"")}
+    if(s<c.sets&&c.srest)p.push(["Satzpause","rest",c.srest,`Gleich: Satz ${s+1}`,s,c.reps])}
   return p;
 }
 const mmss=s=>s>=60?Math.floor(s/60)+":"+String(s%60).padStart(2,"0"):String(s);
@@ -297,7 +331,39 @@ if(saved&&PRE[saved[8]])$("preset").value=saved[8];
 
 let ac,list,idx,endAt,left,tick,lastBeep,began,lock;
 function beep(freq,dur=.15){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=freq;g.gain.value=.25;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+dur)}
-function show(sec){const p=list[idx];$("phase").textContent=p[0];$("clock").textContent=mmss(sec);$("info").textContent=p[3]||(list[idx+1]?"Gleich: "+list[idx+1][0]:"");$("run").className="card "+p[1]}
+function pauseIcon(paused){$("pause").innerHTML=paused?'<svg viewBox="0 0 24 24" style="width:34px;height:34px;margin:auto" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>':'<svg viewBox="0 0 24 24" style="width:34px;height:34px;margin:auto" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>';$("pause").ariaLabel=paused?"Fortsetzen":"Pause"}
+let wlog={},wlast={},hands=[],cur="";
+const num=v=>{const n=parseFloat(String(v).replace(",","."));return isNaN(n)?null:n};
+function setupKg(){
+  wlog={};wlast={};cur="";
+  hands=$("alt").checked?[["L","Links"],["R","Rechts"]]:/Hangs|Repeaters/.test($("preset").value)?[["G","kg"]]:[];
+  $("kg").hidden=!hands.length;
+  $("kg").replaceChildren(...hands.map(([k,label])=>{
+    const i=el("input",{id:"kg"+k,inputMode:"decimal",placeholder:"kg",ariaLabel:"Gewicht "+label});
+    const put=v=>{if(v===null){delete wlog[cur+k];delete wlast[k]}else wlog[cur+k]=wlast[k]=v};
+    i.oninput=()=>put(num(i.value));
+    const step=d=>el("button",{type:"button",textContent:d>0?"+":"−",onclick:()=>{const v=(num(i.value)||0)+d;i.value=v;put(v)}});
+    return el("div",{className:"kgrow"},el("span",{textContent:label}),step(-1),i,step(1));
+  }));
+}
+function showKg(p){
+  const key=p[4]+"."+p[5]+".",moved=key!==cur;cur=key;
+  hands.forEach(([k])=>{
+    if(p[1]==="work"&&(p[0]==="Los!"||p[0]===(k==="L"?"Links":"Rechts"))&&wlog[key+k]===undefined&&wlast[k]!==undefined)wlog[key+k]=wlast[k];
+    if(moved)$("kg"+k).value=wlog[key+k]??wlast[k]??"";
+  });
+}
+function kgResult(){
+  const note=[],best={};
+  hands.forEach(([k,label])=>{
+    const sets={};
+    Object.entries(wlog).filter(([key])=>key.endsWith("."+k)).map(([key,v])=>[...key.split(".").map(Number).slice(0,2),v]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).forEach(([s,r,v])=>{(sets[s]=sets[s]||[]).push(v);best[k]=Math.max(best[k]??v,v)});
+    const t=Object.entries(sets).map(([s,l])=>"S"+s+": "+l.join("/")).join(", ");
+    if(t)note.push((k==="G"?"Gewicht":label)+" "+t+" kg");
+  });
+  return{note:note.join(" · "),best};
+}
+function show(sec){const p=list[idx],c=cfg();$("phase").textContent=p[0];$("clock").textContent=mmss(sec);$("clock").className=sec>=60?"long":"";$("cset").textContent=p[4]+"/"+c.sets;$("crep").textContent=p[5]+"/"+c.reps;$("info").textContent=p[3];$("run").className="card "+p[1]+(hands.length?" kg":"");showKg(p)}
 function go(i,at){idx=i;if(idx>=list.length)return finish();endAt=at+list[i][2]*1000;lastBeep=0;beep(list[i][1]==="work"?1100:600,.4);show(list[i][2])}
 function loop(){
   if(left!=null)return;
@@ -311,17 +377,17 @@ function loop(){
 function end(){clearInterval(tick);$("run").hidden=true;$("setup").hidden=false;lock?.release().catch(()=>{});lock=null}
 function finish(){
   const min=Math.max(1,Math.round((Date.now()-began)/60000)),name=$("alt").checked?"Block Lifts":$("preset").value;
-  beep(1400,.8);end();session(null,{type:name==="EMOM"?"Krafttraining":name.startsWith("4×4")?"Open Climbing":"Hangboard",title:name,min});
+  beep(1400,.8);end();const r=kgResult();session(null,{type:name==="EMOM"?"Krafttraining":name.startsWith("4×4")?"Open Climbing":"Hangboard",title:name,min,note:r.note,best:name==="Block Lifts"?r.best:null});
 }
 async function wake(){try{lock=await navigator.wakeLock?.request("screen")}catch(e){}}
 $("start").onclick=()=>{
   try{ac=ac||new AudioContext();ac.resume()}catch(e){}
-  list=phases(cfg());left=null;began=Date.now();$("setup").hidden=true;$("run").hidden=false;$("pause").textContent="Pause";
+  list=phases(cfg());setupKg();if(hands.length){const l=list[list.length-1];list.push(["Eintragen","rest",30,"Letztes Gewicht prüfen",l[4],l[5]])}left=null;began=Date.now();$("setup").hidden=true;$("run").hidden=false;pauseIcon(false);
   go(0,Date.now());tick=setInterval(loop,200);wake();
 };
-$("pause").onclick=()=>{if(left==null){left=endAt-Date.now();$("pause").textContent="Weiter"}else{endAt=Date.now()+left;left=null;$("pause").textContent="Pause"}};
-$("skip").onclick=()=>{left=null;$("pause").textContent="Pause";go(idx+1,Date.now())};
-$("stop").onclick=end;
+$("pause").onclick=()=>{if(left==null){left=endAt-Date.now();pauseIcon(true)}else{endAt=Date.now()+left;left=null;pauseIcon(false)}};
+$("skip").onclick=()=>{left=null;pauseIcon(false);go(idx+1,Date.now())};
+$("stop").onclick=()=>kgResult().note?finish():end();
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!$("run").hidden)wake()});
 render();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
