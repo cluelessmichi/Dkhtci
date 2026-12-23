@@ -70,6 +70,7 @@ svg{width:100%;height:auto;display:block}svg text{fill:var(--mut);font-size:11px
   <h2>Intervalltimer</h2>
   <div id="setup" class="card">
     <label>Vorlage<select id="preset"></select></label>
+    <label class="row" style="margin-top:10px"><input type="checkbox" id="alt" style="width:22px;height:22px"><span class="g">Links / rechts abwechselnd</span></label>
     <div class="grid" style="margin-top:10px">
       <label>Belastung (s)<input type="number" id="work" min="1"></label>
       <label>Pause (s)<input type="number" id="rest" min="0"></label>
@@ -77,6 +78,7 @@ svg{width:100%;height:auto;display:block}svg text{fill:var(--mut);font-size:11px
       <label>Sätze<input type="number" id="sets" min="1"></label>
       <label>Satzpause (s)<input type="number" id="srest" min="0"></label>
       <label>Vorlauf (s)<input type="number" id="prep" min="0"></label>
+      <label id="hswbox">Handwechsel (s)<input type="number" id="hsw" min="0"></label>
     </div>
     <p class="mut" id="total"></p>
     <button class="pri" id="start" style="width:100%">Start</button>
@@ -96,7 +98,8 @@ svg{width:100%;height:auto;display:block}svg text{fill:var(--mut);font-size:11px
 <section id="t-fort" hidden>
   <h2>Belastung pro Woche (Minuten × RPE)</h2><div class="card" id="load"></div>
   <div class="card mut" id="sum"></div>
-  <h2>Testwerte</h2>
+  <h2>Meine Maximalwerte</h2><div class="grid" id="best"></div>
+  <h2>Verlauf der Tests</h2>
   <div class="row"><select id="kind" class="g"></select><button id="addtest">+ Test</button></div>
   <div class="card" id="trend" style="margin-top:8px"></div>
   <div id="tests"></div>
@@ -113,7 +116,7 @@ const $=id=>document.getElementById(id);
 const COL={"Hangboard":"#c6f432","Open Climbing":"#3db8ff","Krafttraining":"#ff6b6b","Board Climbing":"#b58cff","Ausdauer":"#ffb03a","Beweglichkeit":"#2ee6c5","Ruhetag":"#6b7480","Sonstiges":"#d7dde3"};
 const TYPES=Object.keys(COL);
 const QUICK=[["Hangboard",30],["Open Climbing",120],["Krafttraining",60],["Board Climbing",90],["Beweglichkeit",20],["Ruhetag",""]];
-const TESTS={hang:["Max Hang 20 mm, 7 s (Gesamtgewicht in % Körpergewicht)","%"],pull:["Max. Klimmzüge","Wdh."],wpull:["Klimmzug 1RM (Zusatzgewicht)","kg"],rep:["Repeaters 7/3 bis Versagen","s"],bw:["Körpergewicht","kg"]};
+const TESTS={blockL:["Block Lift links","kg"],blockR:["Block Lift rechts","kg"],hang:["Max Hang 20 mm, 7 s (Gesamtgewicht in % Körpergewicht)","%"],pull:["Max. Klimmzüge","Wdh."],wpull:["Klimmzug 1RM (Zusatzgewicht)","kg"],rep:["Repeaters 7/3 bis Versagen","s"],bw:["Körpergewicht","kg"]};
 const data={s:[],t:[]},cols={};
 const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const parse=s=>new Date(s+"T12:00");
@@ -218,6 +221,13 @@ function render(){
   chart($("load"),weeks,"Punkten",true);
   const since=iso(addDays(new Date(),-27)),recent=hist.filter(s=>s.date>=since);
   $("sum").textContent="Letzte 4 Wochen: "+recent.length+(recent.length===1?" Einheit":" Einheiten")+TYPES.map(t=>[t,recent.filter(s=>s.type===t).length]).filter(a=>a[1]).map(a=>" · "+a[1]+"× "+a[0]).join("");
+  $("best").replaceChildren(...Object.entries(TESTS).filter(([k])=>k!=="bw").map(([k,v])=>{
+    const l=data.t.filter(t=>t.kind===k),b=l.reduce((a,t)=>!a||+t.value>+a.value?t:a,null);
+    return el("div",{className:"card",style:"margin:0;cursor:pointer",onclick:()=>{$("kind").value=k;render();test()}},
+      el("div",{className:"mut",textContent:v[0].split(" (")[0]}),
+      el("div",{style:"font-size:26px;font-weight:800;color:var(--acc)",textContent:b?b.value+" "+v[1]:"–"}),
+      el("div",{className:"mut",textContent:b?short(b.date)+b.date.slice(0,4):"Antippen zum Eintragen"}));
+  }));
   const k=$("kind").value,list=data.t.filter(t=>t.kind===k).sort((a,b)=>a.date.localeCompare(b.date));
   chart($("trend"),list.slice(-12).map(t=>[short(t.date),+t.value]),TESTS[k][1]);
   $("tests").replaceChildren(...list.slice().reverse().map(t=>el("div",{className:"card row",style:"cursor:pointer",onclick:()=>test(t)},el("span",{className:"g",textContent:fmt(t.date)}),el("b",{textContent:t.value+" "+TESTS[k][1]}))));
@@ -260,25 +270,30 @@ document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
 });
 
 /* Timer */
-const PRE={"Max Hangs":[10,0,1,5,180],"Repeaters 7/3":[7,3,6,4,150],"Dichte-Hangs":[30,0,1,6,120],"4×4 Bouldern":[240,0,1,4,240],"EMOM":[30,30,10,1,0]};
-const F=["work","rest","reps","sets","srest","prep"];
+const PRE={"Max Hangs":[10,0,1,5,180],"Repeaters 7/3":[7,3,6,4,150],"Dichte-Hangs":[30,0,1,6,120],"4×4 Bouldern":[240,0,1,4,240],"EMOM":[30,30,10,1,0],"Block Lifts (L/R)":[7,20,5,3,150,10,10,true]};
+const F=["work","rest","reps","sets","srest","prep","hsw"];
 Object.keys(PRE).forEach(n=>$("preset").append(el("option",{textContent:n})));
-function fill(a){F.forEach((f,i)=>$(f).value=a[i]??10);total()}
-function cfg(){const c={};F.forEach(f=>c[f]=Math.max(["work","reps","sets"].includes(f)?1:0,Math.floor(+$(f).value||0)));return c}
+function fill(a){F.forEach((f,i)=>$(f).value=a[i]??10);$("alt").checked=!!a[7];$("hswbox").hidden=!a[7];total()}
+function keep(){try{localStorage.setItem("griffbuch-timer",JSON.stringify([...F.map(f=>$(f).value),$("alt").checked,$("preset").value]))}catch(e){}}
+function cfg(){const c={};F.forEach(f=>c[f]=Math.max(["work","reps","sets"].includes(f)?1:0,Math.floor(+$(f).value||0)));c.alt=$("alt").checked;return c}
 function phases(c){
-  const p=[];if(c.prep)p.push(["Bereit machen","prep",c.prep,""]);
+  const p=[];if(c.prep)p.push(["Bereit machen","prep",c.prep,c.alt?"Start: linke Hand":""]);
   for(let s=1;s<=c.sets;s++){for(let r=1;r<=c.reps;r++){
-    const i=`Satz ${s}/${c.sets} · Wdh. ${r}/${c.reps}`;p.push(["Los!","work",c.work,i]);
-    if(r<c.reps&&c.rest)p.push(["Pause","rest",c.rest,i])}
+    const i=`Satz ${s}/${c.sets} · Wdh. ${r}/${c.reps}`;
+    if(c.alt){p.push(["Links","work",c.work,i]);if(c.hsw)p.push(["Wechsel","rest",c.hsw,"Gleich: rechte Hand"]);p.push(["Rechts","work",c.work,i])}
+    else p.push(["Los!","work",c.work,i]);
+    if(r<c.reps&&c.rest)p.push(["Pause","rest",c.rest,c.alt?"Gleich: linke Hand":i])}
     if(s<c.sets&&c.srest)p.push(["Satzpause","rest",c.srest,`Satz ${s}/${c.sets} geschafft`])}
   return p;
 }
 const mmss=s=>s>=60?Math.floor(s/60)+":"+String(s%60).padStart(2,"0"):String(s);
 function total(){$("total").textContent="Gesamtdauer: "+mmss(phases(cfg()).reduce((n,p)=>n+p[2],0))}
-$("preset").onchange=()=>fill([...PRE[$("preset").value],10]);
-F.forEach(f=>$(f).oninput=()=>{total();try{localStorage.setItem("griffbuch-timer",JSON.stringify(F.map(f=>$(f).value)))}catch(e){}});
+$("preset").onchange=()=>{const a=PRE[$("preset").value];fill(a.length>5?a:[...a,10]);keep()};
+$("alt").onchange=()=>{$("hswbox").hidden=!$("alt").checked;total();keep()};
+F.forEach(f=>$(f).oninput=()=>{total();keep()});
 let saved;try{saved=JSON.parse(localStorage.getItem("griffbuch-timer"))}catch(e){}
 fill(saved||[...PRE["Max Hangs"],10]);
+if(saved&&PRE[saved[8]])$("preset").value=saved[8];
 
 let ac,list,idx,endAt,left,tick,lastBeep,began,lock;
 function beep(freq,dur=.15){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=freq;g.gain.value=.25;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+dur)}
@@ -295,7 +310,7 @@ function loop(){
 }
 function end(){clearInterval(tick);$("run").hidden=true;$("setup").hidden=false;lock?.release().catch(()=>{});lock=null}
 function finish(){
-  const min=Math.max(1,Math.round((Date.now()-began)/60000)),name=$("preset").value;
+  const min=Math.max(1,Math.round((Date.now()-began)/60000)),name=$("alt").checked?"Block Lifts":$("preset").value;
   beep(1400,.8);end();session(null,{type:name==="EMOM"?"Krafttraining":name.startsWith("4×4")?"Open Climbing":"Hangboard",title:name,min});
 }
 async function wake(){try{lock=await navigator.wakeLock?.request("screen")}catch(e){}}
