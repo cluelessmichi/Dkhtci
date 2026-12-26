@@ -88,6 +88,14 @@ svg text{fill:var(--mut);font-size:12px}nav button{color:var(--mut)}nav button.o
 .dhead{justify-content:space-between;margin-bottom:12px}.dhead h2{margin:0;flex:1}
 .pick{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.pick[hidden]{display:none}
 textarea{display:block;height:46px}
+.sess,.sess *{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#ghost{position:fixed;z-index:8;pointer-events:none;opacity:.95;margin:0;box-shadow:0 12px 30px #000a;transform:rotate(-2deg)}
+#trash{position:fixed;left:14px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:7;width:92px;height:80px;border-radius:20px;background:#3a1518;border:2px dashed #ff4d4d;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:24px}
+#trash span{font-size:13px;font-weight:700}#trash.over{background:#b3262b;transform:scale(1.12)}
+#strip button.over{border:2px solid var(--acc);background:#3a4a18;transform:scale(1.1)}
+#toast{position:fixed;left:14px;right:14px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:7;background:#1d242c;border:1px solid var(--line);border-radius:16px;padding:10px 14px}
+#strip button.today{background:#d5dae0;border-color:#d5dae0;color:#333b44}#strip button.today b{color:#0b0e11}
+#strip button.today i{filter:brightness(.6)}
 </style>
 </head>
 <body>
@@ -152,6 +160,8 @@ textarea{display:block;height:46px}
   <div class="card"><div class="row"><button id="export" class="g">Sichern</button><button id="import" class="g">Wiederherstellen</button></div><input type="file" id="file" accept=".json,application/json" hidden><p class="mut" id="bmsg">Sichere ab und zu eine Kopie in „Dateien“.</p></div>
 </section>
 </main>
+<div id="trash" hidden>🗑<span>Löschen</span></div>
+<div id="toast" class="row" hidden><span class="g">Gelöscht</span><button type="button" id="undo">Rückgängig</button></div>
 <nav>
   <button data-t="woche" class="on">Woche</button><button data-t="timer">Timer</button><button data-t="log">Log</button><button data-t="fort">Fortschritt</button>
 </nav>
@@ -244,6 +254,50 @@ function item(s){
   c.append(b,el("div",{className:"g"},el("div",{textContent:s.title?s.type+" – "+s.title:s.type}),el("div",{className:"mut",textContent:meta})));
   return c;
 }
+/* Lange drücken: auf anderen Tag ziehen oder löschen */
+let dragged=false;
+function draggable(card,s){
+  let timer,ghost,over,x0,y0,dx,dy;
+  const target=(x,y)=>{const t=document.elementFromPoint(x,y);return t&&t.closest("#trash,#strip button")};
+  const start=(x,y)=>{x0=x;y0=y;clearTimeout(timer);timer=setTimeout(()=>{
+    dragged=true;scrollTo(0,0);
+    const r=card.getBoundingClientRect();dx=Math.min(x0-r.left,r.width*.6)*.6;dy=r.height+24;
+    ghost=card.cloneNode(true);ghost.id="ghost";ghost.style.width=r.width*.6+"px";document.body.append(ghost);
+    card.style.opacity=.3;$("trash").hidden=false;move(x0,y0);navigator.vibrate?.(30);
+  },450)};
+  const move=(x,y)=>{
+    if(!ghost){if(Math.hypot(x-x0,y-y0)>10)clearTimeout(timer);return false}
+    ghost.style.left=x-dx+"px";ghost.style.top=y-dy+"px";
+    over?.classList.remove("over");over=target(x,y);over?.classList.add("over");return true;
+  };
+  const stop=drop=>{
+    clearTimeout(timer);if(!ghost)return false;
+    ghost.remove();ghost=null;card.style.opacity="";$("trash").hidden=true;over?.classList.remove("over");
+    if(drop&&over){
+      if(over.id==="trash"){remove("s",s.id);undo(s)}
+      else if(over.dataset.d!==s.date){sel=over.dataset.d;save("s",{...s,date:over.dataset.d})}
+    }
+    over=null;setTimeout(()=>dragged=false,50);return true;
+  };
+  card.addEventListener("touchstart",e=>e.touches.length===1&&start(e.touches[0].clientX,e.touches[0].clientY),{passive:true});
+  card.addEventListener("touchmove",e=>{if(move(e.touches[0].clientX,e.touches[0].clientY))e.preventDefault()},{passive:false});
+  card.addEventListener("touchend",e=>{if(stop(true))e.preventDefault()},{passive:false});
+  card.addEventListener("touchcancel",()=>stop(false));
+  card.addEventListener("contextmenu",e=>e.preventDefault());
+  card.addEventListener("mousedown",e=>{
+    if(e.button)return;start(e.clientX,e.clientY);
+    const m=ev=>move(ev.clientX,ev.clientY),u=()=>{stop(true);removeEventListener("mousemove",m);removeEventListener("mouseup",u)};
+    addEventListener("mousemove",m);addEventListener("mouseup",u);
+  });
+  card.addEventListener("click",e=>{if(dragged){e.stopPropagation();e.preventDefault()}},true);
+  return card;
+}
+let undoTimer;
+function undo(s){
+  clearTimeout(undoTimer);$("toast").hidden=false;
+  $("undo").onclick=()=>{$("toast").hidden=true;save("s",s)};
+  undoTimer=setTimeout(()=>$("toast").hidden=true,6000);
+}
 function chart(box,pts,unit,bars){
   if(!pts.length){box.replaceChildren(el("div",{className:"mut",textContent:"Noch keine Daten."}));return}
   const W=320,H=150,vals=pts.map(p=>p[1]),max=Math.max(...vals,1),min=bars?0:Math.min(...vals),span=max-min||1;
@@ -270,9 +324,9 @@ function render(){
   $("wk").textContent=short(iso(week))+" – "+short(iso(end));
   if(sel<iso(week)||sel>iso(end))sel=iso(week);
   $("strip").replaceChildren(...[...Array(7)].map((_,i)=>{
-    const day=addDays(week,i),d=iso(day),b=el("button",{className:d===sel?"sel":"",onclick:()=>{sel=d;render()}});
+    const day=addDays(week,i),d=iso(day),b=el("button",{className:d===sel?"sel":d===iso(new Date())?"today":"",onclick:()=>{sel=d;render()}});
     const dots=el("span",{className:"dots"},...data.s.filter(s=>s.date===d).slice(0,3).map(s=>el("i",{style:`background:${s.done?COL[s.type]:"transparent"};border:1px solid ${COL[s.type]||"#fff"}`})));
-    b.append(["Mo","Di","Mi","Do","Fr","Sa","So"][i],el("b",{textContent:day.getDate()}),dots);return b;
+    b.dataset.d=d;b.append(["Mo","Di","Mi","Do","Fr","Sa","So"][i],el("b",{textContent:day.getDate()}),dots);return b;
   }));
   const wk=range(week).filter(s=>s.type!=="Ruhetag"),done=wk.filter(s=>s.done),mins=done.reduce((n,s)=>n+(+s.min||0),0);
   const cur=load(done),prevLoad=load(range(addDays(week,-7)).filter(s=>s.done));
@@ -282,7 +336,7 @@ function render(){
     ring(mins/600,(Math.round(mins/6)/10+"h").replace(".",","),"Zeit","#b58cff"));
   $("daytitle").textContent=fmt(sel)+(sel===iso(new Date())?" · Heute":"");
   const today=data.s.filter(s=>s.date===sel);
-  $("days").replaceChildren(...(today.length?today.map(s=>el("div",{className:"card sess",style:"--c:"+COL[s.type]},item(s))):[el("div",{className:"card mut",textContent:"Noch nichts geplant."})]));
+  $("days").replaceChildren(...(today.length?today.map(s=>draggable(el("div",{className:"card sess",style:"--c:"+COL[s.type]},item(s)),s)):[el("div",{className:"card mut",textContent:"Noch nichts geplant."})]));
   const hist=data.s.filter(s=>s.done).sort((a,b)=>b.date.localeCompare(a.date));
   $("hist").replaceChildren(...(hist.length?hist.slice(0,100).map(s=>el("div",{className:"card"},el("div",{className:"mut",textContent:fmt(s.date)}),item(s))):[el("div",{className:"mut",textContent:"Noch nichts eingetragen."})]));
   const now=monday(new Date());
