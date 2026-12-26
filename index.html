@@ -96,6 +96,9 @@ textarea{display:block;height:46px}
 #toast{position:fixed;left:14px;right:14px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:7;background:#1d242c;border:1px solid var(--line);border-radius:16px;padding:10px 14px}
 #strip button.today{background:#d5dae0;border-color:#d5dae0;color:#333b44}#strip button.today b{color:#0b0e11}
 #strip button.today i{filter:brightness(.6)}
+#remind{position:fixed;inset:0;z-index:9;background:#000d;display:flex;align-items:center;justify-content:center;padding:20px}
+#remind .card{max-width:400px;width:100%;text-align:center;display:flex;flex-direction:column;gap:10px;padding:22px}
+#remind b{font-size:22px}#remind p{margin:0 0 6px}#remind button{padding:14px}
 </style>
 </head>
 <body>
@@ -162,6 +165,10 @@ textarea{display:block;height:46px}
 </main>
 <div id="trash" hidden>🗑<span>Löschen</span></div>
 <div id="toast" class="row" hidden><span class="g">Gelöscht</span><button type="button" id="undo">Rückgängig</button></div>
+<div id="remind" hidden role="dialog" aria-modal="true" aria-labelledby="rtitle"><div class="card">
+  <b id="rtitle">Zeit für dein Backup</b><p>Sichere deine Trainings, am besten in iCloud Drive („In Dateien sichern“).</p>
+  <button type="button" class="pri" id="bnow">Jetzt sichern</button><button type="button" id="bskip" hidden>Diese Woche überspringen</button>
+</div></div>
 <nav>
   <button data-t="woche" class="on">Woche</button><button data-t="timer">Timer</button><button data-t="log">Log</button><button data-t="fort">Fortschritt</button>
 </nav>
@@ -364,11 +371,26 @@ Object.entries(TESTS).forEach(([k,v])=>$("kind").append(el("option",{value:k,tex
 $("kind").onchange=render;$("addtest").onclick=()=>test();$("add").onclick=()=>session();
 $("prev").onclick=()=>{week=addDays(week,-7);render()};$("next").onclick=()=>{week=addDays(week,7);render()};
 QUICK.forEach(([t,min])=>$("quick").append(el("button",{textContent:"+ "+t,style:"--c:"+COL[t],onclick:()=>save("s",{id:uid(),date:sel,type:t,min,done:false})})));
-$("export").onclick=async()=>{
+async function backup(){
   const name="boulderbro-backup-"+iso(new Date())+".json",file=new File([JSON.stringify(data)],name,{type:"application/json"});
-  if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]})}catch(e){}return}
-  el("a",{href:URL.createObjectURL(file),download:name}).click();
-};
+  if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file]})}catch(e){return false}}
+  else el("a",{href:URL.createObjectURL(file),download:name}).click();
+  try{localStorage.setItem("boulderbro-backup",iso(new Date()))}catch(e){}
+  return true;
+}
+/* Ab Sonntag: beim ersten Öffnen zur Sicherung auffordern */
+function checkBackup(){
+  if(!data.s.length&&!data.t.length)return;
+  const now=new Date(),sunday=iso(addDays(now,-now.getDay()));
+  let last="",skip="";try{last=localStorage.getItem("boulderbro-backup")||"";skip=localStorage.getItem("boulderbro-skip")||""}catch(e){}
+  if(last>=sunday||skip>=sunday||!$("run").hidden||!$("ov").hidden)return;
+  $("bskip").hidden=true;$("remind").hidden=false;
+}
+$("export").onclick=backup;
+$("bnow").onclick=async()=>{if(await backup())$("remind").hidden=true;else $("bskip").hidden=false};
+$("bskip").onclick=()=>{try{localStorage.setItem("boulderbro-skip",iso(new Date()))}catch(e){}$("remind").hidden=true};
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkBackup()});
+checkBackup();
 $("import").onclick=()=>$("file").click();
 $("file").onchange=async()=>{
   try{
