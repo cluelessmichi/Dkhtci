@@ -83,6 +83,11 @@ svg text{fill:var(--mut);font-size:12px}nav button{color:var(--mut)}nav button.o
 #help{position:fixed;inset:0;z-index:6;background:#000d;display:flex;align-items:center;justify-content:center;padding:16px}
 #help>div{background:var(--card);border-radius:24px;padding:16px;width:100%;max-width:440px;max-height:100%;overflow:auto;text-align:center;color:var(--ink)}
 #help b{font-size:22px}#help p{font-size:18px;line-height:1.4}#help svg{max-height:36vh}
+#ov form{max-height:calc(100% - env(safe-area-inset-top) - 8px);padding-bottom:0}
+.actions{position:sticky;bottom:0;background:var(--card);padding:12px 0 calc(20px + env(safe-area-inset-bottom));margin-top:4px}
+.dhead{justify-content:space-between;margin-bottom:12px}.dhead h2{margin:0;flex:1}
+.pick{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.pick[hidden]{display:none}
+textarea{display:block;height:46px}
 </style>
 </head>
 <body>
@@ -153,10 +158,10 @@ svg text{fill:var(--mut);font-size:12px}nav button{color:var(--mut)}nav button.o
 <div id="ov" hidden><form id="form"></form></div>
 <script>
 const $=id=>document.getElementById(id);
-const COL={"Hangboard":"#c6f432","Open Climbing":"#3db8ff","Krafttraining":"#ff6b6b","Kilterboard":"#b58cff","Moonboard":"#ffd93d","Spraywall":"#ff6fb5","Ausdauer":"#ffb03a","Beweglichkeit":"#2ee6c5","Laufen":"#ff8a3d","Rolle":"#4de1ff","Ruhetag":"#6b7480","Sonstiges":"#d7dde3"};
+const COL={"Hangboard":"#c6f432","Lead Climbing":"#5b7cfa","Open Bouldering":"#3db8ff","Krafttraining":"#ff6b6b","Kilterboard":"#b58cff","Moonboard":"#ffd93d","Spraywall":"#ff6fb5","Ausdauer":"#ffb03a","Beweglichkeit":"#2ee6c5","Laufen":"#ff8a3d","Rolle":"#4de1ff","Ruhetag":"#6b7480","Sonstiges":"#d7dde3"};
 const TYPES=Object.keys(COL);
-COL["Board Climbing"]="#8a7bb5"; // alte Einträge
-const QUICK=[["Hangboard",30],["Open Climbing",120],["Krafttraining",60],["Kilterboard",90],["Moonboard",90],["Spraywall",90],["Beweglichkeit",20],["Laufen",45],["Rolle",45],["Ruhetag",""]];
+COL["Board Climbing"]="#8a7bb5";COL["Open Climbing"]="#3db8ff"; // alte Einträge
+const QUICK=[["Hangboard",30],["Open Bouldering",120],["Lead Climbing",120],["Krafttraining",60],["Kilterboard",90],["Moonboard",90],["Spraywall",90],["Beweglichkeit",20],["Laufen",45],["Rolle",45],["Ruhetag",""]];
 const TESTS={blockL:["Block Lift links","kg"],blockR:["Block Lift rechts","kg"],hang:["Max Hang 20 mm, 7 s (Gesamtgewicht in % Körpergewicht)","%"],pull:["Max. Klimmzüge","Wdh."],wpull:["Klimmzug 1RM (Zusatzgewicht)","kg"],rep:["Repeaters 7/3 bis Versagen","s"],bw:["Körpergewicht","kg"]};
 const data={s:[],t:[]},cols={};
 const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
@@ -181,12 +186,12 @@ function dialog(title,fields,onSave,onDelete){
   for(const [name,label,type,val,opts] of fields){
     let i;
     if(type==="select"){i=el("select");opts.forEach(([v,t])=>i.append(el("option",{value:v,textContent:t})))}
-    else if(type==="area")i=el("textarea",{rows:3});
+    else if(type==="area")i=el("textarea",{rows:1,style:"resize:none"});
     else{i=el("input",{type});if(type==="number")i.step="any"}
     i.name=name;i.value=val??"";if(name==="date")i.required=true;
     f.append(el("label",{style:"margin-bottom:10px"},label,i));
   }
-  const bar=el("div",{className:"row"},el("button",{className:"pri g",textContent:"Speichern"}),el("button",{type:"button",textContent:"Abbrechen",onclick:close}));
+  const bar=el("div",{className:"row actions"},el("button",{className:"pri g",textContent:"Speichern"}),el("button",{type:"button",textContent:"Abbrechen",onclick:close}));
   if(onDelete){const b=el("button",{type:"button",textContent:"Löschen"});b.onclick=()=>{if(b.dataset.s){onDelete();close()}else{b.dataset.s=1;b.textContent="Sicher?"}};bar.append(b)}
   f.append(bar);
   f.onsubmit=e=>{e.preventDefault();onSave(Object.fromEntries(new FormData(f)));close()};
@@ -194,7 +199,7 @@ function dialog(title,fields,onSave,onDelete){
 }
 function close(){$("ov").hidden=true}
 function session(s,preset={}){
-  const x=s||{id:uid(),date:iso(new Date()),type:"Open Climbing",done:true,...preset};
+  const x=s||{id:uid(),date:iso(new Date()),type:"Open Bouldering",done:true,...preset};
   dialog(s?"Einheit bearbeiten":"Neue Einheit",[
     ["date","Datum","date",x.date],
     ["type","Art","select",x.type,(TYPES.includes(x.type)?TYPES:[x.type,...TYPES]).map(t=>[t,t])],
@@ -205,12 +210,29 @@ function session(s,preset={}){
     ["grade","Schwerster Grad (optional)","text",x.grade],
     ["note","Notizen","area",x.note]
   ],v=>{
-    const{best,...item}={...x,...v,done:v.done==="1"};save("s",item);
+    const{best,fromTimer,...item}={...x,...v,done:v.done==="1"};save("s",item);
     if(best)for(const[k,kind]of[["L","blockL"],["R","blockR"]]){
       const old=Math.max(...data.t.filter(t=>t.kind===kind).map(t=>+t.value),-Infinity);
       if(best[k]>old)save("t",{id:uid(),date:item.date,kind,value:String(best[k])});
     }
   },s&&(()=>remove("s",s.id)));
+  const f=$("form"),go=el("button",{type:"button",className:"pri",textContent:"▶ Start"}),pick=el("div",{className:"pick",hidden:true});
+  const head=el("div",{className:"row dhead"},f.firstChild,go);f.prepend(head,pick);
+  const kind=f.elements.type,presets=()=>kind.value==="Hangboard"?["Hangboard Warmup","Max Hangs","Repeaters 7/3","Density Hangs","Block Lifts (L/R)"]:kind.value==="Beweglichkeit"?["Stretching 15 min"]:[];
+  const begin=name=>{
+    const v=Object.fromEntries(new FormData(f)),{best,...item}={...x,...v,done:v.done==="1"};
+    if(s)save("s",item);
+    close();document.querySelector('nav [data-t="timer"]').click();
+    if($("preset").value!==name){$("preset").value=name;$("preset").onchange()}
+    $("start").click();linked=item;
+  };
+  const update=()=>{go.hidden=!!x.fromTimer||!presets().length;pick.hidden=true};
+  go.onclick=()=>{
+    const l=presets(),match=l.find(n=>n===f.elements.title.value);
+    if(match||l.length===1)return begin(match||l[0]);
+    pick.replaceChildren(...l.map(n=>el("button",{type:"button",textContent:n,onclick:()=>begin(n)})));pick.hidden=!pick.hidden;
+  };
+  kind.addEventListener("change",update);update();f.scrollTop=0;
 }
 
 /* Ansichten */
@@ -359,7 +381,7 @@ fill(saved||[...PRE["Max Hangs"],10]);
 if(saved&&PRE[saved[8]])$("preset").value=saved[8];
 flowUI();
 
-let ac,list,idx,endAt,left,tick,lastBeep,began,lock;
+let linked=null,ac,list,idx,endAt,left,tick,lastBeep,began,lock;
 function beep(freq,dur=.15){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=freq;g.gain.value=.25;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+dur)}
 function pauseIcon(paused){$("pause").innerHTML=paused?'<svg viewBox="0 0 24 24" style="width:34px;height:34px;margin:auto" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>':'<svg viewBox="0 0 24 24" style="width:34px;height:34px;margin:auto" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>';$("pause").ariaLabel=paused?"Fortsetzen":"Pause"}
 let wlog={},wlast={},hands=[],cur="";
@@ -430,12 +452,14 @@ $("infobtn").onclick=showHelp;$("help").onclick=e=>{if(e.target.tagName==="BUTTO
 function end(){$("help").hidden=true;$("help").dataset.ex="";clearInterval(tick);$("run").hidden=true;$("setup").hidden=false;lock?.release().catch(()=>{});lock=null}
 function finish(){
   const min=Math.max(1,Math.round((Date.now()-began)/60000)),name=$("alt").checked?"Block Lifts":$("preset").value;
-  beep(1400,.8);end();const r=kgResult();session(null,{type:name.startsWith("Stretching")?"Beweglichkeit":name==="EMOM"?"Krafttraining":name.startsWith("4×4")?"Open Climbing":"Hangboard",title:name,min,note:r.note,best:name==="Block Lifts"?r.best:null});
+  beep(1400,.8);end();const r=kgResult();
+  if(linked&&!linked.done){const l=linked;linked=null;return session({...l,fromTimer:true,done:true,min,title:l.title||name,note:[l.note,r.note].filter(Boolean).join(" · "),best:name==="Block Lifts"?r.best:null})}
+  session(null,{fromTimer:true,type:name.startsWith("Stretching")?"Beweglichkeit":name==="EMOM"?"Krafttraining":name.startsWith("4×4")?"Open Bouldering":"Hangboard",title:name,min,note:r.note,best:name==="Block Lifts"?r.best:null});
 }
 async function wake(){try{lock=await navigator.wakeLock?.request("screen")}catch(e){}}
 $("start").onclick=()=>{
   try{ac=ac||new AudioContext();ac.resume()}catch(e){}
-  list=phases(cfg());setupKg();if(hands.length){const l=list[list.length-1];list.push(["Eintragen","rest",30,"Letztes Gewicht prüfen",l[4],l[5]])}left=null;began=Date.now();$("setup").hidden=true;$("run").hidden=false;pauseIcon(false);
+  linked=null;list=phases(cfg());setupKg();if(hands.length){const l=list[list.length-1];list.push(["Eintragen","rest",30,"Letztes Gewicht prüfen",l[4],l[5]])}left=null;began=Date.now();$("setup").hidden=true;$("run").hidden=false;pauseIcon(false);
   go(0,Date.now());tick=setInterval(loop,200);wake();
 };
 $("pause").onclick=()=>{if(left==null){left=endAt-Date.now();pauseIcon(true)}else{endAt=Date.now()+left;left=null;pauseIcon(false)}};
