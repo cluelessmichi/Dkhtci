@@ -78,6 +78,11 @@ button{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 :root{--mut:#c5ced8}
 label{color:var(--ink);font-size:14px}.mut{font-size:14px}h2{color:var(--ink)}
 svg text{fill:var(--mut);font-size:12px}nav button{color:var(--mut)}nav button.on{color:var(--acc)}
+#run.flow #phase{font-size:min(10vw,7vh);text-align:center;padding:0 10px}#run.flow #counts{grid-template-columns:1fr}
+#hero{position:relative}#infobtn{position:absolute;top:10px;right:10px;width:48px;height:48px;padding:0;font:italic 700 26px Georgia,serif;color:#fff}
+#help{position:fixed;inset:0;z-index:6;background:#000d;display:flex;align-items:center;justify-content:center;padding:16px}
+#help>div{background:var(--card);border-radius:24px;padding:16px;width:100%;max-width:440px;max-height:100%;overflow:auto;text-align:center;color:var(--ink)}
+#help b{font-size:22px}#help p{font-size:18px;line-height:1.4}#help svg{max-height:36vh}
 </style>
 </head>
 <body>
@@ -110,14 +115,16 @@ svg text{fill:var(--mut);font-size:12px}nav button{color:var(--mut)}nav button.o
       <label>Vorlauf (s)<input type="number" id="prep" min="0"></label>
       <label id="hswbox">Handwechsel (s)<input type="number" id="hsw" min="0"></label>
     </div>
+    <p class="mut" id="flow" hidden></p>
     <p class="mut" id="total"></p>
     <button class="pri" id="start" style="width:100%">Start</button>
   </div>
   <div id="run" class="card" hidden>
-    <div id="hero"><div id="phase"></div><div id="clock"></div></div>
+    <div id="hero"><button type="button" id="infobtn" aria-label="Übung erklären" hidden>i</button><div id="phase"></div><div id="clock"></div></div>
     <div id="counts"><div><span>Satz</span><b id="cset"></b></div><div><span>Wdh.</span><b id="crep"></b></div></div>
     <div id="info"></div>
     <div id="kg" hidden></div>
+    <div id="help" hidden></div>
     <div class="row" id="ctrl"><button id="pause" aria-label="Pause"><svg viewBox="0 0 24 24" style="width:34px;height:34px;margin:auto" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button><button id="skip" aria-label="Phase überspringen"><svg viewBox="0 0 24 24" style="width:34px;height:34px;margin:auto" fill="currentColor" aria-hidden="true"><path d="M5 5l10 7-10 7zM16 5h3v14h-3z"/></svg></button><button id="stop" aria-label="Timer beenden"><svg viewBox="0 0 24 24" style="width:34px;height:34px;margin:auto" fill="currentColor" aria-hidden="true"><path d="M6 6h12v12H6z"/></svg></button></div>
   </div>
   <p class="mut">Vor Hangboard-Training gründlich aufwärmen. Bei Schmerzen in Fingern, Ellbogen oder Schulter abbrechen. Lass den Bildschirm an, sonst bleiben die Signaltöne aus.</p>
@@ -310,13 +317,28 @@ document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
 });
 
 /* Timer */
-const PRE={"Max Hangs":[10,0,1,5,180],"Repeaters 7/3":[7,3,6,4,150],"Density Hangs":[30,0,1,6,120],"4×4 Bouldern":[240,0,1,4,240],"EMOM":[30,30,10,1,0],"Block Lifts (L/R)":[7,20,5,3,150,10,10,true]};
+const PRE={"Max Hangs":[10,0,1,5,180],"Hangboard Warmup":[10,20,8,2,180],"Stretching 15 min":[45,10,1,1,0],"Repeaters 7/3":[7,3,6,4,150],"Density Hangs":[30,0,1,6,120],"4×4 Bouldern":[240,0,1,4,240],"EMOM":[30,30,10,1,0],"Block Lifts (L/R)":[7,20,5,3,150,10,10,true]};
 const F=["work","rest","reps","sets","srest","prep","hsw"];
 Object.keys(PRE).forEach(n=>$("preset").append(el("option",{textContent:n})));
 function fill(a){F.forEach((f,i)=>$(f).value=a[i]??10);$("alt").checked=!!a[7];$("hswbox").hidden=!a[7];total()}
 function keep(){try{localStorage.setItem("griffbuch-timer",JSON.stringify([...F.map(f=>$(f).value),$("alt").checked,$("preset").value]))}catch(e){}}
 function cfg(){const c={};F.forEach(f=>c[f]=Math.max(["work","reps","sets"].includes(f)?1:0,Math.floor(+$(f).value||0)));c.alt=$("alt").checked;return c}
+const FLOW=[
+["Unterarm Beuger","Arm gestreckt, Finger nach unten ziehen"],["Unterarm Strecker","Arm gestreckt, Handrücken heranziehen"],
+["Schulter links","Arm quer vor die Brust"],["Schulter rechts","Arm quer vor die Brust"],
+["Brust","Unterarm an Türrahmen, sanft wegdrehen"],["Kindhaltung","Arme weit nach vorn, Lat lang"],
+["Rotation links","Seitlage, oberen Arm aufdrehen"],["Rotation rechts","Seitlage, oberen Arm aufdrehen"],
+["Hüftbeuger links","Ausfallschritt, Becken vor"],["Hüftbeuger rechts","Ausfallschritt, Becken vor"],
+["Taube links","Vorderes Bein angewinkelt"],["Taube rechts","Vorderes Bein angewinkelt"],
+["Frosch","Knie weit, Hüfte zurück"],["Schmetterling","Fußsohlen zusammen"],
+["Vorbeuge","Knie locker, Rücken lang"],["Tiefe Hocke","Fersen am Boden, Brust hoch"]];
+const isFlow=()=>$("preset").value.startsWith("Stretching");
+function flowPhases(){const p=[];FLOW.forEach(([n,t],i)=>{p.push([n,i?"rest":"prep",10,"Position einnehmen",i+1,FLOW.length]);p.push([n,"work",45,t,i+1,FLOW.length])});return p}
+function flowUI(){
+  const f=isFlow();document.querySelector("#setup .grid").hidden=f;$("alt").parentElement.hidden=f;$("flow").hidden=!f;total();
+}
 function phases(c){
+  if(isFlow())return flowPhases();
   const p=[];if(c.prep)p.push(["Bereit","prep",c.prep,c.alt?"Start: linke Hand":"",1,1]);
   for(let s=1;s<=c.sets;s++){for(let r=1;r<=c.reps;r++){
     const add=(n,k,sec,info="")=>p.push([n,k,sec,info,s,r]);
@@ -328,12 +350,14 @@ function phases(c){
 }
 const mmss=s=>s>=60?Math.floor(s/60)+":"+String(s%60).padStart(2,"0"):String(s);
 function total(){$("total").textContent="Gesamtdauer: "+mmss(phases(cfg()).reduce((n,p)=>n+p[2],0))}
-$("preset").onchange=()=>{const a=PRE[$("preset").value];fill(a.length>5?a:[...a,10]);keep()};
+$("preset").onchange=()=>{const a=PRE[$("preset").value];fill(a.length>5?a:[...a,10]);flowUI();keep()};
+$("flow").textContent="Je 45 s halten, 10 s Wechsel: "+FLOW.map(x=>x[0]).join(" · ")+". Sanft dehnen, nie in den Schmerz.";
 $("alt").onchange=()=>{$("hswbox").hidden=!$("alt").checked;total();keep()};
 F.forEach(f=>$(f).oninput=()=>{total();keep()});
 let saved;try{saved=JSON.parse(localStorage.getItem("griffbuch-timer"))}catch(e){}
 fill(saved||[...PRE["Max Hangs"],10]);
 if(saved&&PRE[saved[8]])$("preset").value=saved[8];
+flowUI();
 
 let ac,list,idx,endAt,left,tick,lastBeep,began,lock;
 function beep(freq,dur=.15){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=freq;g.gain.value=.25;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+dur)}
@@ -369,7 +393,29 @@ function kgResult(){
   });
   return{note:note.join(" · "),best};
 }
-function show(sec){const p=list[idx],c=cfg();$("phase").textContent=p[0];$("clock").textContent=mmss(sec);$("clock").className=sec>=60?"long":"";$("cset").textContent=p[4]+"/"+c.sets;$("crep").textContent=p[5]+"/"+c.reps;$("info").textContent=p[3];$("run").className="card "+p[1]+(hands.length?" kg":"");showKg(p)}
+// Schaubilder: [Kopf x,y, Linien, Anleitung]
+const HELP={
+"Unterarm Beuger":[60,28,"M60 40V90L48 126M60 90L72 126M60 50H132L134 72M60 54L96 80L133 68","Arm gestreckt nach vorn, Handfläche zeigt weg, Finger nach unten. Mit der anderen Hand die Finger sanft zu dir ziehen. Nach halber Zeit Arm wechseln."],
+"Unterarm Strecker":[60,28,"M60 40V90L48 126M60 90L72 126M60 50H132L118 68M60 54L94 82L126 62","Arm gestreckt nach vorn, Handrücken zeigt nach vorn, Hand abknicken. Mit der anderen Hand den Handrücken zu dir ziehen. Nach halber Zeit Arm wechseln."],
+"Schulter":[100,26,"M100 38V88L84 126M100 88L116 126M84 50H116M116 50L52 62M84 50L68 82L78 58","Einen Arm gestreckt quer vor die Brust führen und mit dem anderen heranziehen. Schulter unten lassen."],
+"Brust":[88,26,"M88 38V88L74 126M88 88L106 126M88 50L140 52V18M88 52L80 90M146 8V128","Unterarm an den Türrahmen, Ellbogen auf Schulterhöhe. Einen Schritt vor und den Oberkörper sanft wegdrehen. Nach halber Zeit Seite wechseln."],
+"Kindhaltung":[140,102,"M42 122H94L54 98L126 110M126 110L184 122","Auf die Knie, Gesäß Richtung Fersen, Arme weit nach vorn legen. Stirn ablegen und ruhig atmen."],
+"Rotation":[48,68,"M60 68H128L138 116L176 112M76 68V116M76 68L70 16","Blick von oben: auf die Seite legen, Knie angewinkelt am Boden lassen. Den oberen Arm in großem Bogen nach hinten öffnen und mit dem Blick folgen."],
+"Hüftbeuger":[96,26,"M30 116L60 123L90 86L134 88V126M90 86L94 40M94 50L116 70L132 86","Ein Knie am Boden, das andere Bein vorn aufgestellt. Gesäß anspannen und das Becken nach vorn schieben, Oberkörper aufrecht."],
+"Taube":[126,48,"M18 123L86 108L142 118L96 124M86 108L120 60M112 74L146 122","Aus dem Vierfüßler ein Knie nach vorn hinter das Handgelenk legen, der Unterschenkel liegt schräg unter dir. Das andere Bein lang nach hinten. Becken gerade und tief sinken lassen, Oberkörper auf die Hände stützen oder ablegen. Bei Druck im Knie abbrechen."],
+"Frosch":[100,22,"M100 34V92M40 130V92H160V130M100 48L68 40V16M100 48L132 40V16","Blick von oben: auf Knie und Unterarme, Knie weit auseinander, Unterschenkel parallel. Die Hüfte langsam nach hinten schieben."],
+"Schmetterling":[100,26,"M100 38V92L42 108L100 122L158 108L100 92M100 52L72 88L96 120M100 52L128 88L104 120","Aufrecht hinsetzen, Fußsohlen aneinander und die Fersen Richtung Becken ziehen. Füße festhalten, die Knie nach außen sinken lassen. Mit geradem Rücken leicht nach vorn neigen, nicht wippen."],
+"Vorbeuge":[130,112,"M104 126H86L96 98L84 68L122 94M122 94L116 124","Hüftbreit stehen, Knie leicht gebeugt. Aus der Hüfte nach vorn klappen, Kopf und Arme locker hängen lassen. Du solltest die Oberschenkelrückseite spüren. Zum Hochkommen langsam aufrollen."],
+"Tiefe Hocke":[112,38,"M120 126H98L134 96L84 104L106 52M104 62L132 82L118 66","Füße etwas weiter als hüftbreit, tief in die Hocke, Fersen am Boden. Ellbogen drücken die Knie nach außen, Brust aufrecht."]};
+function showHelp(){
+  const n=list[idx][0],h=HELP[n.replace(/ (links|rechts)$/,"")];if(!h)return;
+  $("help").innerHTML=`<div><b></b><svg viewBox="0 0 200 140" fill="none" stroke="#c6f432" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" role="img"><path d="M8 133H192" stroke="#3a444d" stroke-width="3"/><circle cx="${h[0]}" cy="${h[1]}" r="11"/><path d="${h[2]}"/></svg><p></p><button type="button">Schließen</button></div>`;
+  $("help").querySelector("b").textContent=n;$("help").querySelector("p").textContent=h[3];$("help").hidden=false;
+}
+function show(sec){const p=list[idx],c=cfg();$("phase").textContent=p[0];$("clock").textContent=mmss(sec);$("clock").className=sec>=60?"long":"";$("cset").textContent=p[4]+"/"+c.sets;$("crep").textContent=p[5]+"/"+c.reps;$("info").textContent=p[3];$("run").className="card "+p[1]+(hands.length?" kg":"")+(isFlow()?" flow":"");showKg(p);
+  const f=isFlow(),tiles=$("counts").children;tiles[0].firstElementChild.textContent=f?"Übung":"Satz";tiles[1].hidden=f;
+  if(f)$("cset").textContent=p[4]+"/"+p[5];
+  $("infobtn").hidden=!f;if($("help").dataset.ex!==p[0]){$("help").dataset.ex=p[0];$("help").hidden=true}}
 function go(i,at){idx=i;if(idx>=list.length)return finish();endAt=at+list[i][2]*1000;lastBeep=0;beep(list[i][1]==="work"?1100:600,.4);show(list[i][2])}
 function loop(){
   if(left!=null)return;
@@ -380,10 +426,11 @@ function loop(){
   if(sec<=3&&sec!==lastBeep&&sec<list[idx][2]){lastBeep=sec;beep(800,.1)}
   show(sec);
 }
-function end(){clearInterval(tick);$("run").hidden=true;$("setup").hidden=false;lock?.release().catch(()=>{});lock=null}
+$("infobtn").onclick=showHelp;$("help").onclick=e=>{if(e.target.tagName==="BUTTON"||e.target.id==="help")$("help").hidden=true};
+function end(){$("help").hidden=true;$("help").dataset.ex="";clearInterval(tick);$("run").hidden=true;$("setup").hidden=false;lock?.release().catch(()=>{});lock=null}
 function finish(){
   const min=Math.max(1,Math.round((Date.now()-began)/60000)),name=$("alt").checked?"Block Lifts":$("preset").value;
-  beep(1400,.8);end();const r=kgResult();session(null,{type:name==="EMOM"?"Krafttraining":name.startsWith("4×4")?"Open Climbing":"Hangboard",title:name,min,note:r.note,best:name==="Block Lifts"?r.best:null});
+  beep(1400,.8);end();const r=kgResult();session(null,{type:name.startsWith("Stretching")?"Beweglichkeit":name==="EMOM"?"Krafttraining":name.startsWith("4×4")?"Open Climbing":"Hangboard",title:name,min,note:r.note,best:name==="Block Lifts"?r.best:null});
 }
 async function wake(){try{lock=await navigator.wakeLock?.request("screen")}catch(e){}}
 $("start").onclick=()=>{
